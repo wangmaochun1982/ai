@@ -58,3 +58,103 @@ Java → Python：走系统集成网关或标准 HTTP / RPC（当 Python 是一�
 ```
 
 
+### 核心架构要素
+
+1️⃣ Agent 层（Python）
+
+```text
+职责：
+
+    调用 MCP 工具
+    执行 LangGraph / LLM 推理
+特点：
+
+   可能存在多实例并发调用
+   调用行为动态，调用链长度不固定
+
+```
+
+
+2️⃣ AI 网关层（接入与治理层）
+
+```text
+
+职责：
+
+    MCP 协议入口（HTTP / SSE / WebSocket）
+    请求路由到不同版本的 MCP Server
+    安全控制：鉴权、ACL
+    限流与熔断
+    日志审计、指标收集
+特点：
+
+    对外统一入口，屏蔽内部服务变化
+    可以做灰度或多版本并存
+    可以作为 Python Agent 与 MCP Server 的解耦层
+```
+
+3️⃣ MCP Server 层（Java 工具服务）
+
+```text
+职责：
+
+    封装 Java 原子业务能力（查询、校验、计算）
+    对外提供 MCP Tool 接口
+    提供幂等、原子操作
+特点：
+
+    容器化部署（K8s）
+    多副本支持高并发
+    可扩展 MCP Tool
+
+```
+
+4️⃣ 云原生基础设施层
+
+```text
+职责：
+
+    负载均衡、容器编排
+    弹性伸缩（Horizontal Pod Autoscaler）
+    服务发现（可选，用于内部路由）
+    监控与追踪（Prometheus / Grafana / OpenTelemetry）
+特点：
+
+    高并发、高可用
+    对网关和 MCP Server 提供弹性能力
+    支撑多租户、多 Agent 调用
+```
+
+### 四、组件协作流程
+
+假设场景：一个 Python Agent 调用 MCP Tool 查询用户画像。
+
+```LESS
+[Python Agent] 
+    |
+    | MCP Request (JSON-RPC over HTTP/SSE)
+    v
+[AI 网关] 
+    - 鉴权
+    - 限流
+    - 路由 -> MCP Server v1/v2
+    - 日志 & 监控
+    |
+    v
+[Java MCP Server] 
+    - 执行原子工具能力
+    - 返回 JSON
+    |
+    v
+[AI 网关] 
+    - 统一收集日志 & 指标
+    - 返回结果
+    |
+    v
+[Python Agent] 
+    - 接收 MCP Tool 输出
+
+```
+
+<img width="775" height="549" alt="image" src="https://github.com/user-attachments/assets/15035a30-8eb2-4dc2-8e9a-6fd09da29a34" />
+<img width="833" height="723" alt="image" src="https://github.com/user-attachments/assets/fd183028-bd10-465b-95b6-f48472614329" />
